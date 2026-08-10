@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useCart } from "@/contexts/cart-context";
 import { formatPrice } from "@/lib/cart";
+import { CartModeBadge } from "@/components/checkout/CartModeBadge";
 import { fadeIn, motionTransition, slideInRight } from "@/lib/motion";
 import { MotionButtonWrap } from "@/components/motion/MotionButton";
 
@@ -14,7 +15,8 @@ export function CartDrawer() {
     getResolvedItems,
     updateQuantity,
     removeItem,
-    formattedSubtotal,
+    purchaseSubtotal,
+    inquiryCount,
     itemCount,
   } = useCart();
 
@@ -107,7 +109,8 @@ export function CartDrawer() {
                         <div className="min-w-0 flex-1 space-y-1">
                           <p className="type-card-title">{product.name}</p>
                           <p className="type-caption">{product.strength}</p>
-                          {product.badge === "Research Use Only" && (
+                          <CartModeBadge mode={item.mode} />
+                          {product.badge === "Research Use Only" && item.mode === "inquiry" && (
                             <span className="badge-inline mt-2">
                               Research Use Only
                             </span>
@@ -167,13 +170,28 @@ export function CartDrawer() {
             </div>
 
             <div className="border-t border-[var(--border-soft)] px-6 py-6">
-              <div className="mb-5">
-                <div className="type-body flex items-center justify-between">
-                  <span>Subtotal</span>
-                  <span className="type-subheading !text-base tabular-nums">
-                    {formattedSubtotal}
-                  </span>
-                </div>
+              <div className="mb-5 space-y-2">
+                {purchaseSubtotal > 0 && (
+                  <div className="type-body flex items-center justify-between">
+                    <span>Purchase subtotal</span>
+                    <span className="type-subheading !text-base tabular-nums">
+                      {formatPrice(purchaseSubtotal)}
+                    </span>
+                  </div>
+                )}
+                {inquiryCount > 0 && (
+                  <div className="type-body flex items-center justify-between">
+                    <span>Inquiry items</span>
+                    <span className="type-caption tabular-nums">
+                      {inquiryCount} item{inquiryCount !== 1 ? "s" : ""} — no charge
+                    </span>
+                  </div>
+                )}
+                {purchaseSubtotal === 0 && inquiryCount > 0 && (
+                  <p className="type-caption">
+                    Inquiry items are not purchased at checkout. Our team will follow up.
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-3">

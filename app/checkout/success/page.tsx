@@ -1,16 +1,27 @@
-import Link from "next/link";
 import { SiteNav } from "@/components/wellness/SiteNav";
 import { StoreFooter } from "@/components/wellness/StoreFooter";
+import { CheckoutSuccessContent } from "@/components/checkout/CheckoutSuccessContent";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
   title: "Order Received",
-  description:
-    "Your Avelion Wellness order has been received.",
+  description: "Your Avelion Wellness order has been received.",
   path: "/checkout/success",
 });
 
-export default function CheckoutSuccessPage() {
+export default async function CheckoutSuccessPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    session_id?: string;
+    inquiry?: string;
+    refs?: string;
+  }>;
+}) {
+  const params = await searchParams;
+  const inquiryOnly = params.inquiry === "1";
+  const inquiryRefs = params.refs?.split(",").filter(Boolean) ?? [];
+
   return (
     <div className="flex min-h-full flex-col bg-surface-1">
       <SiteNav variant="store" />
@@ -28,18 +39,15 @@ export default function CheckoutSuccessPage() {
                 />
               </svg>
             </div>
-            <h1 className="type-section">Order Received</h1>
-            <p className="type-body mx-auto mt-5 max-w-md">
-              Your order has been received. A confirmation will be sent once
-              checkout processing is complete.
-            </p>
+            <CheckoutSuccessContent
+              sessionId={params.session_id}
+              inquiryOnly={inquiryOnly}
+              inquiryRefs={inquiryRefs}
+            />
             <p className="type-caption mx-auto mt-5 max-w-md">
               Laboratory research use only. Not for human consumption. Not
               evaluated by the FDA.
             </p>
-            <Link href="/wellness-store" className="btn-primary mt-10 inline-flex">
-              Return to Store
-            </Link>
           </div>
         </div>
       </main>

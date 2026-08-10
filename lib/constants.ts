@@ -4,7 +4,7 @@ export const SITE = {
   shortName: "AVELION",
   tagline: "Premium research peptides and research-use products.",
   parentBrand: "AgeWell",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://avelionwellness.com",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.avelionwellness.com",
   email: "hello@avelionwellness.com",
 } as const;
 

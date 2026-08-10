@@ -1,12 +1,18 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { CARE } from "@/lib/constants";
+import { AVELION_HERO_PATHS } from "@/lib/avelion-images";
+import { FallbackImage } from "@/components/media/FallbackImage";
 import { MotionButtonWrap } from "@/components/motion/MotionButton";
 import { fadeUp, motionEase, staggerContainer } from "@/lib/motion";
 import { useMounted } from "@/lib/use-mounted";
+
+const STORE_HERO_SOURCES = [
+  AVELION_HERO_PATHS.store,
+  AVELION_HERO_PATHS.storeFallback,
+] as const;
 
 export function StoreHero() {
   const mounted = useMounted();
@@ -38,8 +44,8 @@ export function StoreHero() {
         aria-hidden
         {...(animate ? imageMotion : {})}
       >
-        <Image
-          src="/images/avelion-hero.png"
+        <FallbackImage
+          sources={STORE_HERO_SOURCES}
           alt="Avelion premium research product hero image"
           fill
           priority

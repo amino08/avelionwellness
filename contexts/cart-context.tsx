@@ -47,6 +47,7 @@ interface CartContextValue {
     quantity: number,
   ) => void;
   clearCart: () => void;
+  removeItemsByMode: (mode: CartItemMode) => void;
   getResolvedItems: () => Array<{
     item: CartItem;
     product: AvelionProduct;
@@ -152,6 +153,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const clearCart = useCallback(() => setItems([]), []);
 
+  const removeItemsByMode = useCallback((mode: CartItemMode) => {
+    setItems((current) => current.filter((entry) => entry.mode !== mode));
+  }, []);
+
   const getResolvedItems = useCallback(() => {
     return items.flatMap((item) => {
       const product = getCartLineProduct(item);
@@ -197,9 +202,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       removeItem,
       updateQuantity,
       clearCart,
+      removeItemsByMode,
       getResolvedItems,
     };
-  }, [items, isDrawerOpen, addItem, removeItem, updateQuantity, clearCart, getResolvedItems]);
+  }, [items, isDrawerOpen, addItem, removeItem, updateQuantity, clearCart, removeItemsByMode, getResolvedItems]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

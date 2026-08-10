@@ -2,12 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Reveal } from "@/components/motion/Reveal";
 import { MotionButtonWrap } from "@/components/motion/MotionButton";
 import { SiteNav } from "@/components/wellness/SiteNav";
 import { StoreFooter } from "@/components/wellness/StoreFooter";
+import { CartModeBadge } from "@/components/checkout/CartModeBadge";
+import {
+  CheckoutCustomerForm,
+  EMPTY_CUSTOMER_VALUES,
+  customerFromFormValues,
+} from "@/components/checkout/CheckoutCustomerForm";
 import { useCart } from "@/contexts/cart-context";
 import { formatPrice } from "@/lib/cart";
 
@@ -15,34 +21,45 @@ export default function CheckoutPage() {
   const router = useRouter();
   const {
     getResolvedItems,
-    formattedSubtotal,
     purchaseSubtotal,
+    inquiryCount,
     itemCount,
-    clearCart,
+    removeItemsByMode,
     updateQuantity,
     removeItem,
   } = useCart();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [customerValues, setCustomerValues] = useState(EMPTY_CUSTOMER_VALUES);
 
   const lines = getResolvedItems();
+  const purchaseLines = useMemo(
+    () => lines.filter((line) => line.item.mode === "purchase"),
+    [lines],
+  );
+  const inquiryLines = useMemo(
+    () => lines.filter((line) => line.item.mode === "inquiry"),
+    [lines],
+  );
+  const hasPurchase = purchaseLines.length > 0;
+  const hasInquiry = inquiryLines.length > 0;
 
   const handleCheckout = async () => {
     if (lines.length === 0) return;
 
     setIsSubmitting(true);
     setMessage(null);
+    setFieldErrors({});
 
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          items: lines.map(({ item, product }) => ({
-            productId: product.id,
-            name: product.name,
-            strength: product.strength,
-            price: product.price,
+          customer: customerFromFormValues(customerValues),
+          items: lines.map(({ item }) => ({
+            productId: item.productId,
             quantity: item.quantity,
             mode: item.mode,
           })),
@@ -55,9 +72,28 @@ export default function CheckoutPage() {
         url?: string;
         error?: string;
         requiresStripe?: boolean;
+        successUrl?: string;
+        details?: Array<{ field?: string; message: string; code?: string; productId?: string }>;
       };
 
+      if (data.details?.length) {
+        const errors: Record<string, string> = {};
+        for (const detail of data.details) {
+          if (detail.field) {
+            errors[detail.field] = detail.message;
+          } else if (detail.productId) {
+            errors[detail.productId] = detail.message;
+          } else {
+            errors.general = detail.message;
+          }
+        }
+        setFieldErrors(errors);
+        setMessage(data.error ?? "Please correct the highlighted fields.");
+        return;
+      }
+
       if (data.url) {
+        removeItemsByMode("purchase");
         window.location.href = data.url;
         return;
       }
@@ -70,23 +106,30 @@ export default function CheckoutPage() {
         return;
       }
 
-      if (
-        data.mode === "placeholder" ||
-        data.mode === "order" ||
-        data.mode === "inquiry"
-      ) {
-        clearCart();
-        router.push("/checkout/success");
+      if (data.mode === "inquiry" && data.successUrl) {
+        removeItemsByMode("inquiry");
+        router.push(data.successUrl);
         return;
       }
 
-      setMessage(data.error ?? data.message ?? "Unable to complete checkout.");
+      if (data.error) {
+        setMessage(data.error);
+        return;
+      }
+
+      setMessage(data.message ?? "Unable to complete checkout.");
     } catch {
       setMessage("Unable to complete checkout. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const submitLabel = hasPurchase
+    ? hasInquiry
+      ? "Submit Inquiry & Proceed to Payment"
+      : "Proceed to Payment"
+    : "Submit Inquiry";
 
   return (
     <div className="flex min-h-full flex-col bg-surface-1">
@@ -115,7 +158,8 @@ export default function CheckoutPage() {
             <div>
               <h1 className="type-section">Checkout</h1>
               <p className="type-body mt-3">
-                Review your order before placing it.
+                Review your order and enter contact details. Purchase items are
+                charged at payment; inquiry items are not purchased.
               </p>
             </div>
           </Reveal>
@@ -123,22 +167,7 @@ export default function CheckoutPage() {
           {itemCount === 0 ? (
             <Reveal>
               <div className="flex flex-col items-center rounded-[var(--radius-xl)] border border-[var(--border-soft)] bg-white px-8 py-20 text-center shadow-[var(--shadow-sm)]">
-                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-surface-1 text-silver">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M6 6h15l-1.5 9h-12L6 6Z"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </div>
-                <p className="type-body font-medium text-navy">
-                  Your cart is empty
-                </p>
-                <p className="type-caption mt-2 max-w-sm">
-                  Browse the catalog to add products to your cart.
-                </p>
+                <p className="type-body font-medium text-navy">Your cart is empty</p>
                 <MotionButtonWrap className="mt-8 inline-flex">
                   <Link href="/wellness-store" className="btn-primary">
                     Browse Products
@@ -148,32 +177,68 @@ export default function CheckoutPage() {
             </Reveal>
           ) : (
             <div className="grid gap-8 lg:grid-cols-[1.35fr_0.65fr] lg:gap-10">
-              <Reveal>
-                <div className="surface-elevated rounded-[var(--radius-xl)] p-6 sm:p-8">
-                  <Eyebrow as="h2">Order Items</Eyebrow>
-                  <CheckoutLines
-                    lines={lines}
-                    updateQuantity={updateQuantity}
-                    removeItem={removeItem}
-                  />
-                </div>
-              </Reveal>
+              <div className="space-y-8">
+                <Reveal>
+                  <div className="surface-elevated rounded-[var(--radius-xl)] p-6 sm:p-8">
+                    <Eyebrow as="h2">Contact & Shipping</Eyebrow>
+                    <CheckoutCustomerForm
+                      values={customerValues}
+                      onChange={setCustomerValues}
+                      requireShipping={hasPurchase}
+                      fieldErrors={fieldErrors}
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                </Reveal>
+
+                {purchaseLines.length > 0 && (
+                  <Reveal>
+                    <div className="surface-elevated rounded-[var(--radius-xl)] p-6 sm:p-8">
+                      <Eyebrow as="h2">Available for Purchase</Eyebrow>
+                      <CheckoutLines
+                        lines={purchaseLines}
+                        updateQuantity={updateQuantity}
+                        removeItem={removeItem}
+                      />
+                    </div>
+                  </Reveal>
+                )}
+
+                {inquiryLines.length > 0 && (
+                  <Reveal delay={0.05}>
+                    <div className="surface-elevated rounded-[var(--radius-xl)] p-6 sm:p-8">
+                      <Eyebrow as="h2">Coming Soon — Inquiry</Eyebrow>
+                      <p className="type-caption mt-3">
+                        These items are not charged. Our team will follow up about
+                        availability.
+                      </p>
+                      <CheckoutLines
+                        lines={inquiryLines}
+                        updateQuantity={updateQuantity}
+                        removeItem={removeItem}
+                      />
+                    </div>
+                  </Reveal>
+                )}
+              </div>
 
               <Reveal delay={0.1} className="h-fit">
                 <aside className="surface-elevated rounded-[var(--radius-xl)] p-6 sm:p-8">
                   <h2 className="type-subheading">Order Summary</h2>
                   <div className="type-body mt-6 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span>Subtotal</span>
-                      <span className="type-subheading !text-base tabular-nums">
-                        {formattedSubtotal}
-                      </span>
-                    </div>
-                    {purchaseSubtotal > 0 && (
+                    {hasPurchase && (
                       <div className="flex items-center justify-between">
-                        <span>Total</span>
+                        <span>Purchase total</span>
                         <span className="type-price !text-base">
                           {formatPrice(purchaseSubtotal)}
+                        </span>
+                      </div>
+                    )}
+                    {hasInquiry && (
+                      <div className="flex items-center justify-between">
+                        <span>Inquiry items</span>
+                        <span className="type-caption">
+                          {inquiryCount} — no charge
                         </span>
                       </div>
                     )}
@@ -200,11 +265,7 @@ export default function CheckoutPage() {
                       disabled={isSubmitting}
                       className="btn-primary mt-6 w-full disabled:opacity-60"
                     >
-                      {isSubmitting
-                        ? "Processing..."
-                        : purchaseSubtotal > 0
-                          ? "Proceed to Payment"
-                          : "Place Order"}
+                      {isSubmitting ? "Processing..." : submitLabel}
                     </button>
                   </MotionButtonWrap>
 
@@ -238,7 +299,7 @@ function CheckoutLines({
   removeItem: ReturnType<typeof useCart>["removeItem"];
 }) {
   return (
-    <ul className="space-y-6">
+    <ul className="mt-6 space-y-6">
       {lines.map(({ item, product, lineTotal }) => (
         <li
           key={`${item.productId}-${item.mode}`}
@@ -247,6 +308,7 @@ function CheckoutLines({
           <div className="min-w-0 space-y-1">
             <p className="type-card-title">{product.name}</p>
             <p className="type-body">{product.strength}</p>
+            <CartModeBadge mode={item.mode} />
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
@@ -274,9 +336,11 @@ function CheckoutLines({
                 +
               </button>
             </div>
-            <p className="type-price min-w-[4.5rem] text-right !text-base">
-              {formatPrice(lineTotal)}
-            </p>
+            {item.mode === "purchase" && (
+              <p className="type-price min-w-[4.5rem] text-right !text-base">
+                {formatPrice(lineTotal)}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => removeItem(item.productId, item.mode)}
