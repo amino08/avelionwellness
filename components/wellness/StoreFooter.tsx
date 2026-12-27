@@ -30,6 +30,10 @@ export function StoreFooter() {
                 {SITE.name}
               </Link>
               <span className="type-caption">Research peptide catalog</span>
+              <a href="https://marketing.aminoprosdigital.com/join/joinavelion" rel="noopener noreferrer" target="_blank"
+                className="rounded-full border border-navy px-4 py-3 text-sm font-medium text-navy transition-colors hover:text-clinical">
+                Get store news by email ↗
+              </a>
               <a
                 href={CARE.url}
                 className="type-body mt-2 font-medium text-navy transition-colors hover:text-clinical"

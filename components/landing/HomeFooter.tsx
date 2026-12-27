@@ -36,6 +36,10 @@ export function HomeFooter() {
             >
               {SITE.name}
             </Link>
+            <a href="https://marketing.aminoprosdigital.com/join/joinavelion" rel="noopener noreferrer" target="_blank"
+              className="rounded-full border border-navy px-4 py-3 text-sm font-medium text-navy transition-colors hover:text-clinical">
+              Get wellness store emails ↗
+            </a>
           </nav>
         </div>
 
