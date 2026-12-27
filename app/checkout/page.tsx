@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { reportProgress } from "@/lib/pros-progress";
 import { useMemo, useState } from "react";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Reveal } from "@/components/motion/Reveal";
@@ -47,6 +48,7 @@ export default function CheckoutPage() {
 
   const handleCheckout = async () => {
     if (lines.length === 0) return;
+    reportProgress(hasPurchase ? "blocked" : "start");
 
     setIsSubmitting(true);
     setMessage(null);
@@ -99,6 +101,7 @@ export default function CheckoutPage() {
       }
 
       if (data.requiresStripe) {
+        reportProgress("blocked");
         setMessage(
           data.message ??
             "Payment processing is not yet configured. Your order can be reviewed once checkout is enabled.",
@@ -107,18 +110,21 @@ export default function CheckoutPage() {
       }
 
       if (data.mode === "inquiry" && data.successUrl) {
+        if (response.ok) reportProgress("complete");
         removeItemsByMode("inquiry");
         router.push(data.successUrl);
         return;
       }
 
       if (data.error) {
+        if (response.status >= 500) reportProgress("blocked");
         setMessage(data.error);
         return;
       }
 
       setMessage(data.message ?? "Unable to complete checkout.");
     } catch {
+      reportProgress("blocked");
       setMessage("Unable to complete checkout. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -183,7 +189,10 @@ export default function CheckoutPage() {
                     <Eyebrow as="h2">Contact & Shipping</Eyebrow>
                     <CheckoutCustomerForm
                       values={customerValues}
-                      onChange={setCustomerValues}
+                      onChange={(values) => {
+                        reportProgress(hasPurchase ? "blocked" : "start");
+                        setCustomerValues(values);
+                      }}
                       requireShipping={hasPurchase}
                       fieldErrors={fieldErrors}
                       disabled={isSubmitting}

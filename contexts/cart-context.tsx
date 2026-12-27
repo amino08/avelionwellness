@@ -1,5 +1,7 @@
 "use client";
 
+import { reportProgress } from "@/lib/pros-progress";
+
 import {
   createContext,
   startTransition,
@@ -120,6 +122,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       });
 
       setIsDrawerOpen(true);
+      reportProgress("cart");
       return true;
     },
     [],
