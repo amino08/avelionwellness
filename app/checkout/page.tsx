@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { reportProgress } from "@/lib/pros-progress";
+import { ReminderRequest, finishReminder } from "@/components/ReminderRequest";
 import { useMemo, useState } from "react";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Reveal } from "@/components/motion/Reveal";
@@ -101,6 +102,7 @@ export default function CheckoutPage() {
       }
 
       if (data.requiresStripe) {
+        finishReminder("blocked");
         reportProgress("blocked");
         setMessage(
           data.message ??
@@ -110,20 +112,21 @@ export default function CheckoutPage() {
       }
 
       if (data.mode === "inquiry" && data.successUrl) {
-        if (response.ok) reportProgress("complete");
+        if (response.ok) { finishReminder("closed"); reportProgress("complete"); }
         removeItemsByMode("inquiry");
         router.push(data.successUrl);
         return;
       }
 
       if (data.error) {
-        if (response.status >= 500) reportProgress("blocked");
+        if (response.status >= 500) { finishReminder("blocked"); reportProgress("blocked"); }
         setMessage(data.error);
         return;
       }
 
       setMessage(data.message ?? "Unable to complete checkout.");
     } catch {
+      finishReminder("blocked");
       reportProgress("blocked");
       setMessage("Unable to complete checkout. Please try again.");
     } finally {
@@ -197,6 +200,7 @@ export default function CheckoutPage() {
                       fieldErrors={fieldErrors}
                       disabled={isSubmitting}
                     />
+                    <ReminderRequest unavailable={hasPurchase} />
                   </div>
                 </Reveal>
 
